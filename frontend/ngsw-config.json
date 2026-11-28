@@ -1,0 +1,14 @@
+{
+  "index": "/index.html",
+  "navigationUrls": ["/**", "!/api/**", "!/**/*.*"],
+  "assetGroups": [{
+    "name": "interfaz",
+    "installMode": "prefetch",
+    "resources": { "files": ["/index.html", "/*.css", "/*.js", "/manifest.webmanifest", "/icons/*.png", "/identidad/*.webp", "/fonts/*.woff2"] }
+  }, {
+    "name": "medios",
+    "installMode": "lazy",
+    "updateMode": "prefetch",
+    "resources": { "files": ["/media/**"] }
+  }]
+}

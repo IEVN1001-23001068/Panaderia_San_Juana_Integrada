@@ -1,0 +1,61 @@
+<section class="page-heading">
+  <div><h1>Gastos y finanzas</h1><p>Consulta cobros, gastos y órdenes de compra por periodo.</p></div>
+  <button class="primary" type="button" (click)="nuevo()">Registrar gasto</button>
+</section>
+@if (error()) { <san-aviso tipo="error" [mensaje]="error()" /> }
+<form class="panel toolbar" (ngSubmit)="cargar()">
+  <label>Desde<input type="date" name="desde" [(ngModel)]="desde" required></label>
+  <label>Hasta<input type="date" name="hasta" [(ngModel)]="hasta" required></label>
+  <button class="secondary" type="submit">Consultar periodo</button>
+</form>
+@if (edicion; as gasto) {
+  <form class="panel form-panel stack" (ngSubmit)="guardar()">
+    <h2>{{gasto.id ? 'Editar gasto' : 'Registrar gasto'}}</h2>
+    <div class="form-grid">
+      <label>Concepto<input name="concepto" [(ngModel)]="gasto.concepto" maxlength="160" required></label>
+      <label>Categoría<input name="categoria" [(ngModel)]="gasto.categoria" maxlength="70" required></label>
+      <label>Importe en pesos<input name="importe" type="number" min="0.01" step="0.01" [(ngModel)]="gasto.importe" required></label>
+      <label>Fecha del gasto<input name="fecha" type="date" [(ngModel)]="gasto.fecha" required></label>
+    </div>
+    <div class="actions">
+      <button class="primary en-proceso" type="submit" [disabled]="ocupado()" [attr.aria-busy]="ocupado()">{{ocupado() ? 'Procesando…' : 'Guardar'}} </button>
+      <button class="secondary" type="button" (click)="edicion = null" [disabled]="ocupado()">Cancelar</button>
+    </div>
+  </form>
+}
+@if (resumen(); as datos) {
+  <div class="metrics">
+    <article class="metric"><small>Cobros registrados</small><strong>{{formatoMoneda(datos.ingresos)}}</strong></article>
+    <article class="metric"><small>Gastos vigentes</small><strong>{{formatoMoneda(datos.egresos)}}</strong></article>
+    <article class="metric"><small>Mercancía recibida en el periodo</small><strong>{{formatoMoneda(datos.compras)}}</strong></article>
+  </div>
+  <section class="panel">
+    <div class="toolbar"><h2>Cobros por método</h2></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Método</th><th class="numero">Operaciones</th><th class="numero">Importe</th></tr></thead>
+      <tbody>
+        @for (pago of datos.pagos; track pago.metodo) {
+          <tr><td>{{pago.metodo}} @if (pago.metodo === 'Simulado') { <small>Excluido de los cobros registrados</small> }</td>
+            <td class="numero">{{pago.cantidad}}</td><td class="numero">{{formatoMoneda(pago.importe)}}</td></tr>
+        } @empty { <tr><td colspan="3" class="empty">No hay pagos en este periodo.</td></tr> }
+      </tbody>
+    </table></div>
+  </section>
+  <section class="panel">
+    <div class="toolbar"><h2>Gastos del periodo</h2></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Fecha</th><th>Concepto</th><th>Categoría</th><th class="numero">Importe</th><th>Estado</th><th>Acciones</th></tr></thead>
+      <tbody>
+        @for (gasto of datos.gastos.slice(pagGastos.inicio(), pagGastos.fin()); track gasto.id) {
+          <tr><td>{{fechaLocal(gasto.fecha)}}</td><td>{{gasto.concepto}}</td><td>{{gasto.categoria}}</td>
+            <td class="numero">{{formatoMoneda(gasto.importe)}}</td><td><span class="badge" [class.error]="gasto.anulado">{{gasto.anulado ? 'Anulado' : 'Vigente'}}</span></td>
+            <td>@if (!gasto.anulado) {
+              <div class="actions"><button class="secondary compact" (click)="edicion = {...gasto}" [disabled]="ocupado()">Editar</button>
+                <button class="danger compact" (click)="anular(gasto)" [disabled]="ocupado()">Anular</button></div>
+            }</td></tr>
+        } @empty { <tr><td colspan="6" class="empty">No hay gastos en este periodo.</td></tr> }
+      </tbody>
+    </table></div>
+    <san-paginador #pagGastos [total]="datos.gastos.length" />
+  </section>
+}

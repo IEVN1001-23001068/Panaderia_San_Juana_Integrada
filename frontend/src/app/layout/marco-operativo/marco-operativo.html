@@ -1,0 +1,57 @@
+@if (api.account(); as user) {
+  <div class="layout">
+    @if (menu()) { <button class="scrim" aria-label="Cerrar menú al tocar fuera" tabindex="-1" (click)="cerrarMenu()"></button> }
+    <aside class="sidebar" [class.sidebar-open]="menu()" (keydown.escape)="cerrarMenu()">
+      @if (menu()) {
+        <button #cerrar class="icon ghost cerrar-menu" type="button" aria-label="Cerrar menú" (click)="cerrarMenu()">
+          <lucide-icon name="x" [size]="20" />
+        </button>
+      }
+      <a class="brand" [routerLink]="['/operacion', home(user.rol)]">
+        <img class="brand-logo brand-logo-negative" src="/identidad/logotipo-negativo.webp" width="480" height="140" alt="Panadería SanJuana">
+      </a>
+      <nav aria-label="Módulos de operación">
+        @for (group of groups; track group) {
+          @if (links(group).length) {
+            <div class="nav-label">{{group}}</div>
+            @for (link of links(group); track link.path) {
+              <a class="nav-link" [routerLink]="['/operacion', link.path]" routerLinkActive="selected"
+                (click)="menu.set(false)"><lucide-icon [name]="link.icon" [size]="17" />{{link.title}}</a>
+            }
+          }
+        }
+      </nav>
+      <div class="sidebar-foot">
+        <a class="nav-link" routerLink="/"><lucide-icon name="store" [size]="17" />Tienda pública
+          <lucide-icon class="push" name="arrow-up-right" [size]="14" /></a>
+        <div class="identity">
+          <span class="avatar">{{user.nombre.slice(0, 1).toUpperCase()}}</span>
+          <span><b>{{user.nombre}}</b><small>{{user.rol}}</small></span>
+          <button class="icon ghost" title="Cerrar sesión" aria-label="Cerrar sesión" (click)="logout()"><lucide-icon name="log-out" [size]="18" /></button>
+        </div>
+      </div>
+    </aside>
+    <main class="workspace" id="contenido">
+      <div class="topbar">
+
+        <a class="mobile-brand" [routerLink]="['/operacion', home(user.rol)]">
+          <img class="brand-logo" src="/identidad/logotipo.webp" width="1000" height="273" alt="Panadería SanJuana">
+        </a>
+        <span class="breadcrumb">Administración <lucide-icon name="chevron-right" [size]="14" /> <b>{{title()}}</b></span>
+        <div class="place"><i></i> León, Guanajuato</div>
+      </div>
+      <div class="content"><router-outlet /></div>
+    </main>
+    <nav class="mobile-nav" aria-label="Navegación rápida">
+      @for (destino of movil(user.rol); track destino.path) {
+        <a [routerLink]="['/operacion', destino.path]" routerLinkActive="selected" ariaCurrentWhenActive="page"
+          [attr.aria-label]="destino.title" (click)="menu.set(false)">
+          <lucide-icon [name]="destino.icon" [size]="18" />{{destino.corto}}
+        </a>
+      }
+      <button #abrir type="button" [attr.aria-expanded]="menu()" aria-label="Abrir menú completo" (click)="abrirMenu()">
+        <lucide-icon name="menu" [size]="18" />Más
+      </button>
+    </nav>
+  </div>
+} @else { <p class="center-message" role="status">Abriendo el área de trabajo…</p> }

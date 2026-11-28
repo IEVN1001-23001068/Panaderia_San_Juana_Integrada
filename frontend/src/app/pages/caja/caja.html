@@ -1,0 +1,81 @@
+<section class="page-heading"><div><h1>Caja y cierre de turno</h1><p>Registra el efectivo de la caja y revisa los cobros al terminar el turno.</p></div>
+  <button class="secondary" type="button" (click)="cargar()" [disabled]="busy()">Actualizar totales</button>
+</section>
+@if (error()) { <san-aviso tipo="error" [mensaje]="error()" /> }
+@if (aviso()) { <san-aviso tipo="success" [mensaje]="aviso()" /> }
+@if (turno(); as activo) {
+  <section class="panel form-panel stack">
+    <h2>Turno #{{activo.id}}</h2><p>Abierto {{fechaLocal(activo.apertura,true)}} · Efectivo al abrir {{formatoMoneda(activo.inicial)}}</p>
+    <h3>Totales según el sistema</h3>
+    <div class="form-grid">
+      <p>Debería haber en caja <strong>{{formatoMoneda(activo.efectivo_esperado)}}</strong></p>
+      <p>Cobros con terminal <strong>{{formatoMoneda(activo.metodos['Tarjeta'])}}</strong></p>
+      <p>Transferencias recibidas <strong>{{formatoMoneda(activo.metodos['Transferencia'])}}</strong></p>
+      <p>Pagos en línea de prueba <strong>{{formatoMoneda(activo.metodos['Tarjeta simulada'])}}</strong></p>
+    </div>
+    <h3>Entrada o retiro de efectivo</h3>
+    <p>Úsalo si agregas cambio a la caja o sacas dinero para un gasto. Las ventas se registran desde Ventas y pedidos.</p>
+    <form class="stack" #ajuste="ngForm" (ngSubmit)="ajuste.valid && ajustar(activo.id)">
+      <div class="form-grid">
+        <label>Tipo<select name="tipo" [(ngModel)]="movimiento.tipo"><option>Retiro de efectivo</option><option>Entrada de efectivo</option></select></label>
+        <label>Monto en pesos<input name="importe" type="number" min=".01" step=".01" [(ngModel)]="movimiento.importe" required></label>
+        <label>Motivo<input name="motivo" maxlength="160" [(ngModel)]="movimiento.motivo" required></label>
+      </div>
+      <button class="secondary" [disabled]="ajuste.invalid || busy()">Guardar {{movimiento.tipo === 'Retiro de efectivo' ? 'retiro' : 'entrada'}}</button>
+    </form>
+    <h3>Revisar el dinero y cerrar el turno</h3>
+    <p>Escribe los montos en pesos. Si no hubo cobros ni devoluciones por terminal o transferencia, escribe 0 en ese campo. Los pagos de prueba se muestran aparte.</p>
+    <form class="stack" #cierre="ngForm" (ngSubmit)="cierre.valid && (!hayDiferencia(activo) || nota.trim()) && cerrar(activo)">
+      <div class="form-grid cierre-campos">
+        <label>Dinero contado en la caja
+          <input name="efectivo" type="number" min="0" step=".01" [(ngModel)]="efectivo" aria-describedby="caja-efectivo" required>
+          <small id="caja-efectivo">Cuenta los billetes y monedas, incluido el cambio con el que abriste.</small>
+          @if (efectivo !== null) { <small>{{comparacion(efectivo, activo.efectivo_esperado)}}</small> }
+        </label>
+        <label>Total en la terminal de tarjetas
+          <input name="tarjeta" type="number" step=".01" [(ngModel)]="tarjeta" aria-describedby="caja-terminal" required>
+          <small id="caja-terminal">Revisa el reporte de la máquina donde cobras con tarjeta. Si el reporte no descontó las devoluciones del turno, réstalas.</small>
+          @if (tarjeta !== null) { <small>{{comparacion(tarjeta, activo.metodos['Tarjeta'])}}</small> }
+        </label>
+        <label>Total de transferencias en el banco
+          <input name="transferencia" type="number" step=".01" [(ngModel)]="transferencia" aria-describedby="caja-transferencias" required>
+          <small id="caja-transferencias">Revisa lo que llegó al banco y resta lo que se devolvió por transferencia en el turno.</small>
+          @if (transferencia !== null) { <small>{{comparacion(transferencia, activo.metodos['Transferencia'])}}</small> }
+        </label>
+      </div>
+      <label>{{hayDiferencia(activo) ? 'Explica por qué falta o sobra dinero' : 'Nota del cierre (opcional)'}}
+        <input name="nota" maxlength="160" [(ngModel)]="nota" [required]="hayDiferencia(activo)">
+      </label>
+      <button class="primary en-proceso" [disabled]="cierre.invalid || (hayDiferencia(activo) && !nota.trim()) || busy()" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Cerrar turno'}} </button>
+    </form>
+  </section>
+} @else {
+  <form class="panel form-panel stack" #apertura="ngForm" (ngSubmit)="apertura.valid && abrir()">
+    <h2>Abrir turno</h2><label>Dinero en la caja al abrir<input name="inicial" type="number" min="0" step=".01" [(ngModel)]="inicial" required>
+      <small>Cuenta los billetes y monedas que dejas para dar cambio. Si empiezas con la caja vacía, escribe 0.</small></label>
+    <button class="primary en-proceso" [disabled]="apertura.invalid || busy()" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Abrir caja'}} </button>
+  </form>
+}
+@if (detalle() || turno(); as visible) {
+  <section class="panel form-panel stack">
+    <div class="line"><h2>Movimientos del turno #{{visible.id}}</h2>
+      @if (detalle()) { <button class="secondary compact" type="button" (click)="detalle.set(null)">Cerrar detalle</button> }
+    </div>
+    @if (visible.cierre) {
+      <p>Cerrado {{fechaLocal(visible.cierre,true)}} · {{visible.nota || 'Cierre sin observaciones'}}</p>
+      <ul>
+        <li>Efectivo · {{comparacion(number(visible.efectivo_contado), visible.efectivo_esperado)}}</li>
+        <li>Terminal · {{comparacion(number(visible.tarjeta_confirmada), visible.metodos['Tarjeta'])}}</li>
+        <li>Transferencias · {{comparacion(number(visible.transferencia_confirmada), visible.metodos['Transferencia'])}}</li>
+      </ul>
+    }
+    @for (mov of visible.movimientos; track mov['id']) {
+      <div class="line"><span>{{fechaLocal(mov['creado'],true)}} · {{mov['concepto']}} · {{mov['metodo']}} {{mov['folio'] || ''}} {{mov['motivo'] || ''}}</span><b>{{formatoMoneda(mov['importe'])}}</b></div>
+    } @empty { <p>Este turno aún no tiene movimientos.</p> }
+  </section>
+}
+<section class="panel form-panel"><h2>Últimos turnos cerrados</h2>
+  @for (item of historial(); track item['id']) {
+    <div class="line"><span>Turno #{{item['id']}} · {{fechaLocal(item['cierre'],true)}}</span><button class="secondary compact" (click)="ver(number(item['id']))">Ver resumen del cierre</button></div>
+  } @empty { <p>Todavía no hay turnos cerrados.</p> }
+</section>

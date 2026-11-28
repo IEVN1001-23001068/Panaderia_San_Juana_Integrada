@@ -1,0 +1,67 @@
+<section class="page-heading"><div><h1>Recetas y simulador</h1><p>Rendimientos, ingredientes y cálculo de tandas completas.</p></div>
+  @if (admin) { <button class="primary" (click)="open()" [disabled]="busy()"><lucide-icon name="plus" [size]="18" /> Nueva versión</button> }
+</section>
+@if (error()) { <san-aviso tipo="error" [mensaje]="error()" /> }
+@if (editing()) {
+  <form class="panel form-panel stack" (ngSubmit)="save()">
+    <h2>{{baseRecipe ? 'Editar receta de ' + baseRecipe.nombre : 'Guardar versión de receta'}}</h2>
+    @if (baseRecipe) { <p>Al guardar, se creará una nueva versión vigente para las próximas tandas.</p> }
+    <div class="form-grid">
+      @if (!baseRecipe) {
+      <label>Producto<select name="producto" [(ngModel)]="product" required><option [ngValue]="null" disabled>Selecciona</option><option [ngValue]="0">Crear pan nuevo</option>@for (item of products(); track item.id) { <option [ngValue]="item.id">{{item.nombre}}</option> }</select></label>
+      }
+      @if (product === 0) {
+        <label>Nombre del pan<input name="panNombre" [(ngModel)]="nuevo.nombre" required></label>
+        <label>Descripción<input name="panDescripcion" [(ngModel)]="nuevo.descripcion" required></label>
+        <label>Precio de venta<input name="panPrecio" type="number" [(ngModel)]="nuevo.precio" min=".01" step=".01" required></label>
+      }
+      <label>Piezas por tanda<input name="rendimiento" [(ngModel)]="yieldCount" type="number" min="1" max="1000" required></label>
+      <label>Indirectos por tanda<input name="indirectos" [(ngModel)]="overhead" type="number" min="0" step=".01" required></label>
+    </div>
+    @for (item of items; track $index; let index = $index) {
+      <div class="form-grid entry-row">
+        <label>Ingrediente<select [name]="'ingrediente'+index" [(ngModel)]="item.ingrediente_id" required><option [ngValue]="null" disabled>Selecciona</option>@for (ingredient of ingredients(); track ingredient['id']) { <option [ngValue]="ingredient['id']">{{ingredient['nombre']}} ({{ingredient['unidad']}})</option> }</select></label>
+        <label>Cantidad<input [name]="'cantidad'+index" [(ngModel)]="item.cantidad" type="number" min=".001" step=".001" required></label>
+        <button class="secondary icon" type="button" (click)="items.splice(index,1)" [disabled]="busy()" aria-label="Quitar ingrediente"><lucide-icon name="minus" [size]="16" /></button>
+      </div>
+    }
+    <div class="actions"><button type="button" class="secondary" (click)="items.push({ingrediente_id:null,cantidad:null})">Agregar ingrediente</button><button class="primary" [disabled]="busy() || !items.length">{{baseRecipe ? 'Guardar cambios' : 'Guardar versión'}}</button><button type="button" class="ghost" (click)="editing.set(false)">Cancelar</button></div>
+  </form>
+}
+<div class="dashboard-grid">
+  <section class="panel">
+    <header class="panel-title"><h2>Recetas vigentes</h2></header>
+    @for (recipe of recipes(); track recipe.id) {
+      <button class="record-button" [class.record-active]="active()?.id === recipe.id" (click)="choose(recipe)">
+        <span class="tile-icon"><lucide-icon name="book-open" [size]="19" /></span>
+        <span><b>{{recipe.nombre}}</b><small>{{recipe.rendimiento}} piezas por tanda · versión {{recipe.version}}</small></span>
+        <lucide-icon class="push" name="chevron-right" [size]="16" />
+      </button>
+    } @empty { <p class="empty">No hay recetas disponibles.</p> }
+  </section>
+  @if (active(); as recipe) {
+    <section class="panel form-panel">
+      <div class="line">
+        <div><h2>{{recipe.nombre}}</h2><p>{{recipe.rendimiento}} piezas por tanda</p></div>
+        @if (admin) {
+          <button class="secondary" type="button" [disabled]="busy()" (click)="open(recipe)">Editar receta</button>
+        }
+      </div>
+      <div>
+        @for (item of recipe.ingredientes; track item.ingrediente_id) {
+          <div class="line"><span>{{item.nombre}}</span><b>{{quantity(item.cantidad)}} {{item.unidad}}</b></div>
+        }
+      </div>
+      <form class="stack" (ngSubmit)="simulate(recipe.id)">
+        <label>Piezas solicitadas<input name="piezas" type="number" [(ngModel)]="pieces" min="1" max="100000" required></label>
+        <button class="primary en-proceso" [disabled]="busy()" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Calcular tandas'}} </button>
+      </form>
+      @if (result(); as simulated) {
+        <div class="notice notice-inline success" aria-live="polite">{{simulated.tandas}} {{simulated.tandas === 1 ? 'tanda completa' : 'tandas completas'}} · {{simulated.sobrantes}} {{simulated.sobrantes === 1 ? 'pieza sobrante' : 'piezas sobrantes'}}</div>
+        @for (item of simulated.ingredientes; track item.ingrediente_id) {
+          <div class="line"><span>{{item.nombre}}</span><b>{{quantity(item.cantidad)}} {{item.unidad}}</b></div>
+        }
+      }
+    </section>
+  }
+</div>

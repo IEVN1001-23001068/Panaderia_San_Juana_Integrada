@@ -1,0 +1,23 @@
+@if (!enLinea()) {
+  <div class="pwa-bar pwa-offline" role="status">Sin conexión. Los datos y las operaciones requieren acceso al servidor.</div>
+} @else if (!servidorDisponible()) {
+  <div class="pwa-bar pwa-offline">
+    <span role="status">Servidor no disponible. Puedes abrir la interfaz mientras vuelve la conexión.</span>
+    <button class="secondary compact" type="button" (click)="recargar()">Reintentar conexión</button>
+  </div>
+} @else if (actualizacion() || reconectado() || pendiente()) {
+  <div class="pwa-bar">
+    @if (actualizacion()) {
+      <span role="status">Hay una versión nueva. Guarda tu trabajo antes de recargar.</span>
+      <button class="secondary compact" type="button" (click)="recargar()">Actualizar aplicación</button>
+    } @else if (reconectado()) {
+      <span role="status">Conexión restablecida.</span>
+      <button class="secondary compact" type="button" (click)="recargar()">Recargar datos</button>
+      <button class="ghost compact" type="button" (click)="reconectado.set(false)">Cerrar aviso</button>
+    }
+    @if (pendiente()) {
+      <button class="secondary compact" type="button" (click)="instalar()">Instalar San Juana</button>
+    }
+  </div>
+}
+<router-outlet />

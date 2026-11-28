@@ -1,0 +1,9 @@
+@if (paginas() > 1) {
+  <nav class="table-pages" aria-label="Paginación de la tabla">
+    <span aria-live="polite">{{inicio() + 1}} a {{fin()}} de {{total()}}</span>
+    <div class="actions">
+      <button class="secondary compact" type="button" [disabled]="pagina() === 1" (click)="cambiar(pagina() - 1)">Anterior</button>
+      <button class="secondary compact" type="button" [disabled]="pagina() === paginas()" (click)="cambiar(pagina() + 1)">Siguiente</button>
+    </div>
+  </nav>
+}

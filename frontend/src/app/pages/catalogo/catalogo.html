@@ -1,0 +1,109 @@
+<section class="page-heading"><div><h1>{{title}}</h1><p>{{config.note}}</p></div>
+  @if (canEdit && config.create) { <button class="primary" (click)="open()"><lucide-icon name="plus" [size]="18" /> {{config.create}}</button> }
+</section>
+@if (error()) { <san-aviso tipo="error" [mensaje]="error()" /> }
+@if (editing) {
+  <form class="panel form-panel stack" (ngSubmit)="save()">
+    <h2>{{editing['id'] ? 'Editar registro' : config.create}}</h2>
+    <div class="form-grid">
+      @for (field of config.fields; track field.key) {
+        <label>{{field.label}}
+          @if (field.choices) {
+            <select [name]="field.key" [(ngModel)]="editing[field.key]" required>@for (choice of field.choices; track choice) { <option>{{choice}}</option> }</select>
+          } @else if (field.type === 'boolean') {
+            <select [name]="field.key" [(ngModel)]="editing[field.key]"><option [ngValue]="true">Sí</option><option [ngValue]="false">No</option></select>
+          } @else if (field.type === 'formatoMoneda' || field.type === 'number') {
+            <input [name]="field.key" [(ngModel)]="editing[field.key]" type="number" [step]="field.type === 'formatoMoneda' ? '.01' : '.001'" min="0" required>
+            @if (field.key === 'minimo') { <small>Genera una alerta si el inventario vigente queda por debajo de esta cantidad, en la unidad del ingrediente.</small> }
+          } @else {
+            <input [name]="field.key" [(ngModel)]="editing[field.key]" [type]="field.type === 'password' ? 'password' : field.key === 'correo' ? 'email' : 'text'" [attr.minlength]="field.type === 'password' ? 12 : null" required>
+          }
+        </label>
+      }
+    </div>
+    @if (module === 'productos') {
+      <label>{{editing['id'] ? 'Reemplazar imagen del producto' : 'Imagen del producto'}}
+        <input #imageInput type="file" accept="image/jpeg,image/png,image/webp" (change)="selectImage(imageInput)" [disabled]="busy()">
+        <small>JPG, PNG o WebP de hasta 5 MB.</small>
+      </label>
+      @if (previewUrl) {
+        <img [src]="previewUrl" alt="Vista previa de la imagen del producto" width="160">
+      }
+      @if (imageError) { <small class="alert-text" role="alert">{{imageError}}</small> }
+    }
+    <div class="actions"><button class="primary en-proceso" [disabled]="busy() || !!imageError" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Guardar'}} </button><button type="button" class="secondary" (click)="closeEditor()" [disabled]="busy()">Cancelar</button>
+      @if (module === 'ingredientes' && editing['id']) {
+        <button type="button" class="secondary" (click)="abrirEntrada(editing)" [disabled]="busy()">Editar existencia</button>
+      }
+    </div>
+  </form>
+}
+@if (entrada; as registro) {
+  <form class="panel form-panel stack" (ngSubmit)="guardarEntrada()">
+    <h2>Editar existencia de {{registro.ingrediente['nombre']}}</h2>
+    <p>Existencia actual: {{registro.anterior}} {{registro.ingrediente['unidad']}}.</p>
+    <div class="form-grid">
+      <label>Nueva existencia ({{registro.ingrediente['unidad']}})
+        <input name="nuevaExistencia" type="number" [(ngModel)]="registro.existencia" min="0"
+          [step]="registro.ingrediente['unidad'] === 'pza' ? 1 : 0.001" required>
+      </label>
+      @if (registro.existencia !== null && registro.existencia > registro.anterior) {
+      <label>Caducidad del lote nuevo
+        <input name="caducidadEntrada" type="date" [(ngModel)]="registro.caducidad" required>
+      </label>
+      }
+    </div>
+    <div class="actions">
+      <button class="primary en-proceso" [disabled]="busy() || registro.existencia === null || registro.existencia < 0 || (registro.existencia > registro.anterior && !registro.caducidad)" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Guardar ajuste'}} </button>
+      <button class="secondary" type="button" (click)="entrada = null" [disabled]="busy()">Cancelar</button>
+    </div>
+  </form>
+}
+@if (history(); as movements) {
+  <section class="panel form-panel">
+    <div class="line"><h2>Movimientos de {{historyName}}</h2><button class="icon ghost" (click)="history.set(null)" aria-label="Cerrar historial"><lucide-icon name="x" [size]="20" /></button></div>
+    @for (movement of movements; track movement['evento']) {
+      <div class="line"><span>{{origenMovimiento(movement['evento'])}} <small>{{fechaLocal(movement['creado'], true)}}</small></span><b>{{movement['cantidad']}}</b></div>
+    } @empty { <p>Este ingrediente todavía no tiene movimientos.</p> }
+  </section>
+}
+<section class="panel">
+  <div class="toolbar">
+    <label class="search"><lucide-icon name="search" [size]="17" /><input type="search" placeholder="Buscar por nombre" aria-label="Buscar por nombre" [(ngModel)]="search" (ngModelChange)="pagCatalogo.cambiar(1)"></label>
+    @if (module === 'ingredientes') {
+      <a class="button secondary" [routerLink]="[]" [queryParams]="filter ? {} : {filtro:'bajo'}">{{filter ? 'Ver todos' : 'Solo existencias bajas'}}</a>
+    }
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr>@for (column of columns; track column.key) { <th [class.numero]="numero(column)">{{column.label}}</th> } @if (actions) { <th>Acciones</th> }</tr></thead>
+    <tbody>
+      @for (row of filtered().slice(pagCatalogo.inicio(), pagCatalogo.fin()); track row['id']) {
+        <tr>
+          @for (column of columns; track column.key) {
+            <td [class.numero]="numero(column)" [class.alert-text]="column.key === 'disponible' && row['bajo']">
+              @if (column.key === 'nombre') { <b>{{row[column.key]}}</b> }
+              @else { {{display(row, column)}} }
+            </td>
+          }
+          @if (actions) {
+            <td><div class="actions">
+              @if (module === 'costos') {
+                <a class="button secondary compact" routerLink="/operacion/productos" [queryParams]="{buscar:row['nombre']}">Revisar precio</a>
+              }
+              @if (module === 'clientes') {
+                <a class="button secondary compact" routerLink="/operacion/pedidos" [queryParams]="{cliente:row['id']}">Ver pedidos</a>
+              }
+              @if (module === 'ingredientes' && canEdit) {
+                <button class="secondary compact" (click)="abrirEntrada(row)" [disabled]="busy()">Editar existencia</button>
+              }
+              @if (module === 'ingredientes') { <button class="secondary compact" (click)="showHistory(row)">Historial</button> }
+              @if (module === 'usuarios' && row['id'] !== api.account()?.id) { <button class="secondary compact" [disabled]="busy()" (click)="toggle(row)">{{row['activo'] ? 'Desactivar' : 'Activar'}}</button> }
+              @else if (canEdit && module !== 'usuarios') { <button class="secondary compact" (click)="open(row)">Editar</button> }
+            </div></td>
+          }
+        </tr>
+      } @empty { <tr><td class="empty" [attr.colspan]="columns.length + (actions ? 1 : 0)">{{loading() ? 'Cargando registros…' : 'No hay registros para esta búsqueda.'}}</td></tr> }
+    </tbody>
+  </table></div>
+    <san-paginador #pagCatalogo [total]="filtered().length" />
+</section>

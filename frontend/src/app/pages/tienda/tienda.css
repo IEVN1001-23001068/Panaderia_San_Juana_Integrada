@@ -1,0 +1,65 @@
+.public-top { background:var(--paper); border-bottom:1px solid var(--line); }
+.public-width { width:min(1200px,calc(100% - 48px)); margin-inline:auto; }
+.public-nav { min-height:72px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.public-nav nav { display:flex; gap:clamp(9px,2vw,24px); align-items:center; font-size:14px; font-weight:600; }
+.public-nav nav > a:not(.button):hover { text-decoration:underline; }
+.storefront { padding:32px 0 50px; }
+.hero { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.14fr); min-height:408px; background:var(--tint); overflow:hidden; border-radius:12px; border:1px solid var(--line); }
+.hero-copy { align-self:center; padding:clamp(25px,4.4vw,62px); }
+.hero h1 { margin:16px 0; }
+.hero p { max-width:36ch; margin-bottom:24px; }
+.hero-photo { background:var(--tint) url('/media/panaderia.webp') center/cover no-repeat; }
+.store-catalog { margin-top:33px; scroll-margin:15px; }
+.breads { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:13px; }
+.bread { display:flex; flex-direction:column; padding:16px; gap:10px; }
+.bread-photo { display:block; width:100%; height:auto; aspect-ratio:4 / 3; object-fit:cover; border-radius:8px; background:var(--tint); }
+.bread p { flex:1; font-size:14px; }
+.bread .line { padding-bottom:0; }
+.bread .icon { flex:0 0 44px; }
+.cart-panel { margin-top:15px; }
+.private-code code { overflow-wrap:anywhere; }
+.tracking { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:start; gap:15px; margin-top:22px; }
+.tracking h1 { font-size:2.5rem; }
+.qty { display:inline-flex; flex-direction:row; align-items:center; margin-left:8px; }
+.qty input { width:76px; min-height:44px; padding:4px 8px; }
+
+.store-dialog {
+  width: min(620px, calc(100% - 24px)); max-height: calc(100dvh - 24px);
+  padding: 0; border: 1px solid var(--line); border-radius: 12px;
+  background: var(--paper); color: var(--text); box-shadow: 0 2px 8px rgba(62,39,35,.12);
+}
+.store-dialog::backdrop { background: color-mix(in srgb, var(--text) 56%, transparent); }
+.store-dialog .cart-panel { margin: 0; }
+.public-nav nav { flex-wrap: wrap; }
+
+.store-dialog:has(.cart-panel) {
+  position: fixed; inset: 0 0 0 auto; margin: 0;
+  width: min(450px, 100%); height: 100dvh; max-height: none;
+  border-radius: 12px 0 0 16px;
+}
+.checkout { max-width: 790px; margin: 20px auto; }
+
+@media (max-width:1090px) {
+  .breads { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}
+
+@media (max-width:780px) {
+  .hero { grid-template-columns:1fr; min-height:0; }
+  .hero-photo { min-height:220px; }
+}
+
+@media (max-width:560px) {
+  .public-width { width:calc(100% - 24px); }
+  .public-nav { flex-wrap:wrap; padding-block:12px; }
+  .public-nav nav { justify-content:space-between; width:100%; gap:5px; }
+  .public-nav .brand-logo { height:48px; }
+  .public-nav nav > a { font-size:14px; }
+  .public-nav nav .button,.public-nav nav button { min-height:44px; padding:4px 8px; }
+  .hero-photo { min-height:178px; }
+  .breads,.tracking { grid-template-columns:1fr; }
+}
+
+.account-page { max-width: 780px; margin: 28px auto; }
+.account-page .line { flex-wrap: wrap; }
+.card-fields { border: 1px solid var(--line); border-radius: 8px; min-width: 0; padding: 12px; }
+.card-fields legend { font-weight: 700; }

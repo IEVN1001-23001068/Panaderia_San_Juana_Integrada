@@ -1,0 +1,10 @@
+@if (mensaje() && !cerrado()) {
+  <div class="notice status-message" [class.error]="tipo() === 'error'" [class.success]="tipo() === 'success'"
+    [attr.role]="tipo() === 'error' ? 'alert' : 'status'">
+    <span class="indicator" aria-hidden="true">{{tipo() === 'error' ? '✕' : '✓'}}</span>
+    <div class="message-text"><b>{{tipo() === 'error' ? 'Error' : 'Éxito'}}</b><p>{{mensaje()}}</p></div>
+    @if (tipo() === 'error') {
+      <button class="icon ghost dismiss" type="button" aria-label="Cerrar aviso" (click)="cerrado.set(true)">×</button>
+    }
+  </div>
+}

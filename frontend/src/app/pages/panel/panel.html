@@ -1,0 +1,48 @@
+<section class="page-heading">
+  <div><div class="overline">Operación general</div><h1>Panel administrativo</h1><p>Consulta la actividad de la panadería y los pendientes del día.</p></div>
+  <a class="button primary" routerLink="/operacion/pedidos"><lucide-icon name="shopping-bag" [size]="17" /> Ir a ventas</a>
+</section>
+@if (error()) { <san-aviso tipo="error" [mensaje]="error()" /> }
+@if (data(); as dashboard) {
+  <div class="metrics">
+    @for (card of primary; track card.key) {
+      <a class="metric" [routerLink]="['/operacion',card.path]" [queryParams]="card.filter ? {filtro: card.filter} : {}">
+        <div class="metric-top"><span class="tile-icon"><lucide-icon [name]="card.icon" [size]="20" /></span><lucide-icon class="arrow" name="arrow-up-right" [size]="17" /></div>
+        <span class="metric-label">{{card.title}}</span>
+        <strong>{{(card.key === 'ingresos' || card.key === 'ganancia') ? formatoMoneda(dashboard.metricas[card.key]) : dashboard.metricas[card.key]}}</strong>
+        <small>{{card.note}} @if (card.key === 'ganancia' && quantity(dashboard.metricas['sin_costo']) > 0) { · {{dashboard.metricas['sin_costo']}} sin costo registrado }</small>
+      </a>
+    }
+  </div>
+  <div class="dashboard-grid">
+    <section class="panel">
+      <header class="panel-title"><div><h2>Próximas recolecciones</h2><p>Pedidos programados y solicitudes pendientes</p></div><a routerLink="/operacion/pedidos" [queryParams]="{filtro:'pendientes'}" class="text-link">Ver pedidos <lucide-icon name="arrow-right" [size]="16" /></a></header>
+      <div class="table-wrap"><table>
+        <thead><tr><th>Folio</th><th>Estado</th><th class="numero">Importe</th></tr></thead>
+        <tbody>
+          @for (order of dashboard.pedidos; track order['folio']) {
+            <tr><td><b>{{order['folio']}}</b><small>{{order['modalidad']}}</small></td><td><span class="badge">{{order['estado']}}</span></td><td class="numero">{{formatoMoneda(order['total'])}}</td></tr>
+          } @empty {
+            <tr><td colspan="3" class="empty"><lucide-icon name="clipboard-list" [size]="24" /> No hay recolecciones pendientes.</td></tr>
+          }
+        </tbody>
+      </table></div>
+    </section>
+    <section class="panel">
+      <header class="panel-title"><div><h2>Insumos por reponer</h2><p>Existencias vigentes por debajo del mínimo</p></div><a routerLink="/operacion/ingredientes" [queryParams]="{filtro:'bajo'}" aria-label="Ver ingredientes bajos" class="icon ghost"><lucide-icon name="arrow-up-right" [size]="18" /></a></header>
+      @for (alert of dashboard.alertas; track alert['nombre']) {
+        <div class="alert-row"><span class="tile-icon"><lucide-icon name="circle-alert" [size]="18" /></span><div><b>{{alert['nombre']}}</b><small>Mínimo: {{quantity(alert['minimo'])}} {{alert['unidad']}}</small></div><strong>{{quantity(alert['disponible'])}} {{alert['unidad']}}</strong></div>
+      } @empty { <p class="empty">Todos los insumos alcanzan su mínimo.</p> }
+    </section>
+  </div>
+  <section aria-labelledby="area-title" class="areas">
+    <h2 id="area-title">Áreas de trabajo</h2>
+    <div class="area-grid">
+      @for (area of areas; track area.path) {
+        <a class="area" [routerLink]="['/operacion',area.path]" [queryParams]="area.filter ? {filtro:area.filter} : {}">
+          <span class="tile-icon"><lucide-icon [name]="area.icon" [size]="18" /></span><span><b>{{area.title}}</b><small>{{dashboard.metricas[area.key]}} {{quantity(dashboard.metricas[area.key]) === 1 ? area.singular ?? area.note : area.note}}</small></span><lucide-icon class="push arrow" name="chevron-right" [size]="16" />
+        </a>
+      }
+    </div>
+  </section>
+} @else if (!error()) { <p class="center-message" role="status">Cargando el panel…</p> }

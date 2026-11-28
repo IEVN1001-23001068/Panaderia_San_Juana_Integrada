@@ -1,0 +1,15 @@
+.login-page { display:grid; grid-template-columns:minmax(0,.9fr) minmax(0,1.1fr); min-height:100dvh; }
+.login-side { display:flex; flex-direction:column; justify-content:space-between; gap:35px; color:var(--paper); background:var(--brown); padding:clamp(23px,6vw,75px); }
+.login-side-title { font:400 clamp(32px,4vw,40px)/1.2 var(--serif); color:var(--paper); }
+.login-side .overline,.login-side .text-link { color:var(--paper); margin-bottom:12px; }
+.login-main { display:grid; place-items:center; padding:25px; }
+.login-form { display:grid; gap:14px; width:min(100%,390px); padding:26px; border:1px solid var(--line); border-radius:12px; background:var(--paper); }
+.login-form .primary { margin-top:5px; }
+
+@media (max-width:560px) {
+  .login-page { grid-template-columns:1fr; }
+  .login-side { padding:17px 22px; gap:15px; }
+  .login-side > div { display:none; }
+  .login-side .text-link { margin:0; }
+  .login-main { align-items:start; }
+}

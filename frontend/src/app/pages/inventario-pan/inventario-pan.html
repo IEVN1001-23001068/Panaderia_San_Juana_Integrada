@@ -1,0 +1,70 @@
+<section class="page-heading">
+  <div><h1>Inventario de pan</h1><p>Consulta las piezas físicas, las reservadas y los movimientos de cada producto.</p></div>
+  @if (puedeAgregar) { <button class="primary" type="button" (click)="abrirEntrada()">Agregar piezas a tienda</button> }
+</section>
+@if (error()) { <san-aviso tipo="error" [mensaje]="error()" /> }
+@if (aviso()) { <san-aviso tipo="success" [mensaje]="aviso()" /> }
+@if (entrada; as datos) {
+  <form class="panel form-panel stack" (ngSubmit)="guardarEntrada()">
+    <h2>Entrada de pan a tienda</h2>
+    <div class="form-grid">
+      <label>Producto<select name="panEntrada" [(ngModel)]="datos.producto" required>
+        <option [ngValue]="null" disabled>Selecciona un pan</option>
+        @for (pan of existencias(); track pan.id) { <option [ngValue]="pan.id">{{pan.nombre}}</option> }
+      </select></label>
+      <label>Piezas<input type="number" name="piezasEntrada" min="1" max="100000" step="1" [(ngModel)]="datos.piezas" required></label>
+    </div>
+    <div class="actions">
+      <button class="primary en-proceso" type="submit" [disabled]="ocupado() || !datos.producto || !datos.piezas" [attr.aria-busy]="ocupado()">{{ocupado() ? 'Procesando…' : 'Guardar entrada'}} </button>
+      <button class="secondary" type="button" (click)="entrada = null" [disabled]="ocupado()">Cancelar</button>
+    </div>
+  </form>
+}
+@if (ajuste; as datos) {
+  <form class="panel form-panel stack" #conteo="ngForm" (ngSubmit)="conteo.valid && guardarAjuste()">
+    <h2>Ajustar conteo de {{datos.pan.nombre}}</h2>
+    <p>Existencia física {{datos.pan.existencias}} · Reservadas {{datos.pan.existencias - datos.pan.disponible}}</p>
+    <div class="form-grid">
+      <label>Piezas físicas aptas para venta<input name="nuevaExistencia" type="number" [min]="datos.pan.existencias - datos.pan.disponible" step="1" [(ngModel)]="datos.existencia" required></label>
+      <label>Motivo<input name="motivo" maxlength="160" [(ngModel)]="datos.motivo" placeholder="Ej. baja por pan del día anterior" required></label>
+    </div>
+    <div class="actions"><button class="primary en-proceso" [disabled]="conteo.invalid || ocupado()" [attr.aria-busy]="ocupado()">{{ocupado() ? 'Procesando…' : 'Guardar ajuste'}} </button>
+      <button type="button" class="secondary" (click)="ajuste=null">Cancelar</button></div>
+  </form>
+}
+<section class="panel">
+  <div class="toolbar"><h2>Existencias por producto</h2></div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Producto</th><th class="numero">Piezas físicas</th><th class="numero">Reservadas</th><th class="numero">Disponibles</th>@if (puedeAgregar) { <th>Acciones</th> }</tr></thead>
+      <tbody>
+        @for (pan of existencias().slice(pagPan.inicio(), pagPan.fin()); track pan.id) {
+          <tr><td>{{pan.nombre}}</td><td class="numero">{{pan.existencias}}</td>
+            <td class="numero">{{pan.existencias - pan.disponible}}</td><td class="numero"><b>{{pan.disponible}}</b></td>@if (puedeAgregar) { <td><button class="secondary compact" (click)="abrirAjuste(pan)">Ajustar conteo</button></td> }</tr>
+        } @empty { <tr><td [attr.colspan]="puedeAgregar ? 5 : 4" class="empty">No hay productos registrados.</td></tr> }
+      </tbody>
+    </table>
+  </div>
+    <san-paginador #pagPan [total]="existencias().length" />
+</section>
+<section class="panel">
+  <div class="toolbar">
+    <h2>Movimientos recientes</h2>
+    <label>Producto<select [ngModel]="producto" (ngModelChange)="cargarMovimientos($event)">
+      <option [ngValue]="null">Todos los productos</option>
+      @for (pan of existencias(); track pan.id) { <option [ngValue]="pan.id">{{pan.nombre}}</option> }
+    </select></label>
+  </div>
+  <div class="table-wrap">
+    <table>
+      <thead><tr><th>Fecha</th><th>Producto</th><th>Origen</th><th class="numero">Piezas</th></tr></thead>
+      <tbody>
+        @for (fila of movimientos().slice(pagMovimientos.inicio(), pagMovimientos.fin()); track fila.id) {
+          <tr><td>{{fechaLocal(fila.creado, true)}}</td><td>{{fila.nombre}}</td><td>{{fila.origen}} @if (fila.motivo) { <br><small>{{fila.motivo}} · {{fila.usuario}}</small> }</td>
+            <td class="numero">{{fila.piezas > 0 ? '+' : ''}}{{fila.piezas}}</td></tr>
+        } @empty { <tr><td colspan="4" class="empty">No hay movimientos para este filtro.</td></tr> }
+      </tbody>
+    </table>
+  </div>
+    <san-paginador #pagMovimientos [total]="movimientos().length" />
+</section>

@@ -1,0 +1,18 @@
+<main class="login-page">
+  <div class="login-side">
+    <a routerLink="/" class="brand"><img class="brand-logo brand-logo-negative" src="/identidad/logotipo-negativo.webp" width="480" height="140" alt="Panadería SanJuana"></a>
+    <div><span class="overline">León, Guanajuato</span><p class="login-side-title">El trabajo<br>de cada día.</p></div>
+    <a routerLink="/" class="text-link"><lucide-icon name="arrow-left" [size]="17" /> Volver a la tienda</a>
+  </div>
+  <div class="login-main">
+    <form (submit)="submit($event)" class="login-form">
+      <span class="tile-icon"><lucide-icon name="shield-check" [size]="22" /></span>
+      <h1>Acceso de personal</h1>
+      <p>Ingresa con tu cuenta de la panadería.</p>
+      <label>Correo electrónico<input name="correo" type="email" autocomplete="username" required></label>
+      <label>Contraseña<input name="clave" type="password" autocomplete="current-password" required></label>
+      @if (error()) { <san-aviso tipo="error" [mensaje]="error()" /> }
+      <button class="primary en-proceso" [disabled]="busy()" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Iniciar sesión'}} <lucide-icon name="arrow-right" [size]="17" /></button>
+    </form>
+  </div>
+</main>

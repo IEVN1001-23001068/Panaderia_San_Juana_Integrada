@@ -1,0 +1,180 @@
+<header class="public-top"><div class="public-width public-nav">
+  <a routerLink="/" class="brand"><img class="brand-logo" src="/identidad/logotipo.webp" width="1000" height="273" alt="Panadería SanJuana"></a>
+  <nav aria-label="Tienda">
+    <a class="button ghost" routerLink="/mi-cuenta">Mi cuenta</a>
+    <a routerLink="/acceso" class="button secondary"><lucide-icon name="shield-check" [size]="16" /> Personal</a>
+    <button class="primary" (click)="error.set(''); openCart()" aria-haspopup="dialog"><lucide-icon name="shopping-bag" [size]="17" /> <span>Carrito</span> ({{numberOfPieces()}})</button>
+  </nav>
+</div></header>
+<main class="public-width storefront" id="contenido">
+    @if (!checkout && !accountPage) {
+    <section class="hero">
+      <div class="hero-copy">
+        <div class="overline">Panadería en León, Gto.</div>
+        <h1>Pan de todos<br>los días.</h1>
+        <p>Elige tus favoritos, programa tu pedido y recógelo en nuestra panadería.</p>
+        <a class="button primary" href="#catalogo">Ver catálogo <lucide-icon name="arrow-down-right" [size]="17" /></a>
+      </div>
+      <div class="hero-photo" aria-hidden="true"></div>
+    </section>
+    }
+    <dialog #localCart class="store-dialog" aria-label="Carrito de pedidos">
+      <section class="form-panel cart-panel">
+        <div class="line"><h2>Tu carrito</h2><button class="ghost icon" (click)="localCart.close()" aria-label="Cerrar carrito"><lucide-icon name="x" [size]="20" /></button></div>
+        @if (selected().length) {
+          <ng-container [ngTemplateOutlet]="cartLines" />
+          @if (minimums() && total() < minimums()!['Menudeo']) {
+            <p aria-live="polite">Tu carrito corresponde a venta libre.</p>
+          }
+          <a class="button primary" routerLink="/pedido" (click)="localCart.close()">Continuar al pedido</a>
+        } @else { <p class="muted">Agrega productos del catálogo para armar tu pedido.</p> }
+      </section>
+    </dialog>
+    @if (accountPage) {
+      <section class="panel form-panel account-page"><ng-container [ngTemplateOutlet]="accountContent" /></section>
+    } @else if (checkout) {
+      <a routerLink="/" class="text-link"><lucide-icon name="arrow-left" [size]="16" /> Volver al catálogo</a>
+      <div class="checkout">
+        <section class="panel form-panel">
+          <h1>{{receipt() ? 'Pedido registrado' : selected().length ? 'Finalizar pedido' : 'Tu carrito está vacío'}}</h1>
+          @if (loadError()) { <san-aviso tipo="error" [mensaje]="loadError()" /> }
+        @if (receipt(); as order) {
+          <div class="notice notice-inline success" role="status">Solicitud registrada por {{formatoMoneda(order.total)}}. {{order.estado === 'Confirmado' ? 'Tus piezas quedaron reservadas.' : 'Espera la confirmación de la panadería.'}}</div>
+          @if (order.pago_simulado; as pago) {
+            <p><strong>Pago simulado aprobado</strong> · {{pago.tarjeta}}</p>
+            <div class="line"><span>Importe pagado</span><b>{{formatoMoneda(pago.importe)}} MXN</b></div>
+            <div class="line"><span>Saldo por pagar</span><b>{{formatoMoneda(pago.saldo)}} MXN</b></div>
+          }
+          @if (+ (order.anticipo_requerido ?? 0) > 0) {
+            <p>Para confirmar, la panadería debe registrar un anticipo de <strong>{{formatoMoneda(order.anticipo_requerido)}} MXN</strong>. El personal puede registrar un cobro con tarjeta en sucursal.</p>
+          }
+          <p>Consulta el estado en Mis pedidos. Cuando la panadería confirme tu pedido, acude el <strong>{{fechaLocal(order.retiro, true)}}</strong>, hora de León.</p>
+          <div class="line"><b>Folio</b><code>{{order.folio}}</code></div>
+          <a class="button secondary" [routerLink]="['/mi-cuenta/pedidos', order.folio]">Ver comprobante</a>
+        } @else if (selected().length) {
+          <ng-container [ngTemplateOutlet]="cartLines" />
+          @if (!profile()) {
+            <p>Para comprar, inicia sesión o crea una cuenta.</p>
+            <div class="actions">
+              <a class="button primary" routerLink="/mi-cuenta" [queryParams]="{volver: 'pedido'}">Iniciar sesión</a>
+              <a class="button secondary" routerLink="/mi-cuenta" [queryParams]="{registro: 1, volver: 'pedido'}">Crear cuenta</a>
+            </div>
+          } @else {
+          <form #checkoutForm="ngForm" (ngSubmit)="checkoutForm.valid && submit()" class="stack">
+            <div class="form-grid">
+              <p>Modalidad <strong>{{mode()}}</strong></p>
+              <label>Fecha y hora de recolección<input name="retiro" type="datetime-local" [(ngModel)]="pickup" [attr.min]="policy() ? (mode() === 'Mayoreo' ? policy()!.tarde_desde + 'T' + policy()!.apertura : policy()!.ahora) : null" required></label>
+              <p>Pedido a nombre de {{profile()?.nombre}}.</p>
+            </div>
+            <p class="muted">@if (policy(); as schedule) {
+              Horario de recolección desde las {{schedule.apertura}} y antes de las {{schedule.cierre}}, hora de León.
+            } @if (mode() === 'Mayoreo') {
+              Recolección a partir de mañana.
+            } @else {
+              La recolección para hoy depende de las piezas disponibles en tienda. Si eliges otra fecha, la panadería programa tu pedido para ese día.
+            }</p>
+            @if (pickup && pickupError()) { <p class="notice notice-inline error" aria-live="polite">{{pickupError()}}</p> }
+            @if (error()) { <san-aviso tipo="error" [mensaje]="error()" /> }
+            <ng-container [ngTemplateOutlet]="cardFields" />
+            <p>Se simulará un cobro de <strong>{{formatoMoneda(importeSimulado)}} MXN</strong>{{mode() === 'Venta libre' ? ' por el total del pedido.' : ' por el anticipo del 50 %.'}}</p>
+            <button class="primary en-proceso" [disabled]="busy() || checkoutForm.invalid || !cardComplete() || !policy() || !!pickupError() || !mode()" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Pagar y registrar pedido'}} <lucide-icon name="arrow-right" [size]="17" /></button>
+          </form>
+          }
+        } @else { <p>Agrega productos del catálogo para iniciar un pedido.</p><div class="actions"><a class="button primary" routerLink="/">Ir a la tienda</a><a class="button secondary" routerLink="/mi-cuenta">Ver mis pedidos</a></div> }
+        </section>
+      </div>
+    } @else {
+    <section class="store-catalog" id="catalogo">
+      <div class="page-heading"><div><div class="overline">Para recoger en tienda</div><h2>El catálogo</h2>@if (minimums(); as minimum) { <p>Modalidad según el importe: menudeo desde {{formatoMoneda(minimum['Menudeo'])}} MXN · mayoreo desde {{formatoMoneda(minimum['Mayoreo'])}} MXN. Importes menores son venta libre.</p> }</div><span class="badge">{{products().length}} variedades</span></div>
+      @if (loadError()) { <san-aviso tipo="error" [mensaje]="loadError()" /> }
+      <div class="breads">
+        @for (product of products(); track product.id) {
+          <article class="bread">
+            <img class="bread-photo" [src]="fotoProducto(product.id, product.nombre, product.tiene_imagen)" alt="" width="512" height="512" loading="lazy">
+            <h3>{{product.nombre}}</h3><p>{{product.descripcion}}</p><small>{{product.disponible}} disponibles en tienda</small>
+            <div class="line"><strong>{{formatoMoneda(product.precio)}}</strong><button class="secondary icon" [attr.aria-label]="'Agregar ' + product.nombre" (click)="add(product.id,1)"><lucide-icon name="plus" [size]="18" /></button></div>
+          </article>
+        }
+      </div>
+    </section>
+    }
+</main>
+<ng-template #cartLines>
+          @for (product of selected(); track product.id) {
+            <div class="line"><span>{{product.nombre}} <label class="qty">Piezas <input type="number" min="1" max="5000" [attr.aria-label]="'Piezas de ' + product.nombre" [ngModel]="cart()[product.id]" (ngModelChange)="setQuantity(product.id,$event)"></label></span>
+              <div class="actions"><b>{{formatoMoneda(+product.precio * cart()[product.id])}}</b><button class="secondary icon" [attr.aria-label]="'Quitar una pieza de ' + product.nombre" (click)="add(product.id,-1)"><lucide-icon name="minus" [size]="15" /></button></div>
+            </div>
+          }
+          <div class="line"><b>Importe estimado</b><strong>{{formatoMoneda(total())}} MXN</strong></div>
+
+</ng-template>
+<ng-template #cardFields>
+  <fieldset class="card-fields stack">
+    <legend>Pago con tarjeta de prueba</legend>
+    <p>Usa Visa <b>4242 4242 4242 4242</b> o Mastercard <b>5555 5555 5555 4444</b>. Ambas usan <b>12/30</b> y CVV <b>123</b>. Introduce un titular ficticio.</p>
+    <div class="form-grid">
+      <label>Nombre del titular<input name="titular" [(ngModel)]="tarjeta.titular" maxlength="100" autocomplete="off" required></label>
+      <label>Número de tarjeta<input name="numero" [(ngModel)]="tarjeta.numero" inputmode="numeric" pattern="[0-9 -]{16,23}" maxlength="23" autocomplete="off" required></label>
+      <label>Vencimiento (MM/AA)<input name="vencimiento" [(ngModel)]="tarjeta.vencimiento" placeholder="MM/AA" pattern="[0-9]{2}/[0-9]{2}" maxlength="5" autocomplete="off" required></label>
+      <label>CVV<input name="cvv" [(ngModel)]="tarjeta.cvv" type="password" inputmode="numeric" pattern="[0-9]{3}" maxlength="3" autocomplete="off" required></label>
+    </div>
+  </fieldset>
+</ng-template>
+
+<ng-template #accountContent>
+    <h1>{{folio ? 'Detalle del pedido' : 'Mi cuenta'}}</h1>
+    @if (accountError()) { <san-aviso tipo="error" [mensaje]="accountError()" /> }
+    @if (profile(); as customer) {
+      @if (folio) {
+        <a class="text-link" routerLink="/mi-cuenta">Volver a Mis pedidos</a>
+        @if (orderError()) { <san-aviso tipo="error" [mensaje]="orderError()" /> }
+        @if (order(); as detail) {
+          <div class="line"><h2>{{detail.folio}}</h2><span class="badge" [class.exito]="detail.estado === 'Listo' || detail.estado === 'Entregado'" [class.error]="detail.estado === 'Cancelado'">{{detail.estado}}</span></div>
+          <p>{{detail.modalidad}} · Recolección {{fechaLocal(detail.retiro, true)}}</p>
+          @if (detail.estado === 'Listo') {
+            <p class="notice notice-inline success" role="status">Tu pedido está listo. Recógelo en la fecha y hora mostradas.</p>
+          } @else if (detail.estado === 'Confirmado') {
+            <p class="notice notice-inline success" role="status">La panadería confirmó tu pedido.</p>
+          }
+          @for (incidente of detail.incidencias; track $index) {
+            <p>{{incidente['tipo']}} · {{fechaLocal(incidente['creado'],true)}}
+              @if (incidente['retiro_nuevo']) { · Nueva recolección {{fechaLocal(incidente['retiro_nuevo'],true)}} }
+            </p>
+          }
+          @for (item of detail.partidas; track item.producto_id) {
+            <div class="line"><span>{{item.piezas}} × {{item.nombre}}</span><b>{{formatoMoneda(+item.precio * item.piezas)}}</b></div>
+          }
+          <div class="line"><b>Total del pedido</b><b>{{formatoMoneda(detail.total)}}</b></div>
+          @for (payment of detail.cobros; track $index) {
+            <div class="line"><span>{{payment.concepto}} · {{payment.metodo}}<br><small>{{fechaLocal(payment.creado, true)}}</small></span><b>{{formatoMoneda(payment.importe)}}</b></div>
+          }
+          <div class="line"><b>Saldo por pagar</b><b>{{formatoMoneda(detail.saldo)}}</b></div>
+          @if (canPay(detail)) {
+            <p>Puedes liquidar en línea o pagar el saldo en sucursal al recoger.</p>
+            <form class="stack" #balanceForm="ngForm" (ngSubmit)="balanceForm.valid && payBalance()">
+              <ng-container [ngTemplateOutlet]="cardFields" />
+              <button class="primary" [disabled]="busy() || balanceForm.invalid || !cardComplete()">Pagar saldo de {{formatoMoneda(detail.saldo)}}</button>
+            </form>
+          }
+        }
+      } @else {
+        <p>{{customer.nombre}} · {{customer.correo}}</p>
+        <h2>Mis pedidos</h2>
+        @for (order of history(); track order.folio) {
+          <div class="line"><span><b>{{order.folio}}</b><br>{{fechaLocal(order.retiro, true)}}</span><span class="badge" [class.exito]="order.estado === 'Listo' || order.estado === 'Entregado'" [class.error]="order.estado === 'Cancelado'">{{order.estado}}</span><b>{{formatoMoneda(order.total)}}</b>
+            <a class="button secondary compact" [routerLink]="['/mi-cuenta/pedidos', order.folio]">Ver detalle</a>
+          </div>
+        } @empty { <p>Tus pedidos aparecerán aquí después de tu primera compra.</p> }
+        <button class="secondary" (click)="signOut()">Cerrar sesión</button>
+      }
+    } @else {
+      <p>Usa tu cuenta para hacer pedidos y consultar su estado.</p>
+      <form class="stack" ngNoForm (submit)="access($event)">
+        @if (registering()) { <label>Nombre<input name="nombre" autocomplete="name" maxlength="120" required></label> }
+        <label>Correo electrónico<input name="correo" type="email" autocomplete="username" required></label>
+        <label>Contraseña<input name="clave" type="password" [attr.autocomplete]="registering() ? 'new-password' : 'current-password'" [attr.minlength]="registering() ? 12 : null" maxlength="128" required></label>
+        <button class="primary" [disabled]="accountBusy()">{{registering() ? 'Crear cuenta' : 'Entrar'}}</button>
+      </form>
+      <button class="secondary" (click)="registering.set(!registering()); accountError.set('')">{{registering() ? 'Ya tengo cuenta' : 'Quiero registrarme'}}</button>
+    }
+</ng-template>

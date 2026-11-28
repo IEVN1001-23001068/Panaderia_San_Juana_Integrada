@@ -1,0 +1,32 @@
+<section class="page-heading"><div><h1>Agenda de recolección</h1><p>Horario de León, cortes para las primeras tandas y cupo de pedidos por hora.</p></div></section>
+@if (error()) { <san-aviso tipo="error" [mensaje]="error()" /> }
+@if (aviso()) { <san-aviso tipo="success" [mensaje]="aviso()" /> }
+@if (horario(); as config) {
+  <form class="panel form-panel stack" #agenda="ngForm" (ngSubmit)="agenda.valid && guardar()">
+    <h2>Horario general</h2>
+    <div class="form-grid">
+      <label>Apertura<input name="apertura" type="time" [(ngModel)]="config.apertura" required></label>
+      <label>Cierre<input name="cierre" type="time" [(ngModel)]="config.cierre" required></label>
+      <label>Fin de primeras tandas<input name="primera" type="time" [(ngModel)]="config.primera_tanda_hasta" required></label>
+      <label>Hora de corte<input name="corte" type="time" [(ngModel)]="config.corte" required></label>
+      <label>Días de anticipación para primeras tandas<input name="dias" type="number" min="0" max="7" [(ngModel)]="config.dias_primera_tanda" required></label>
+      <label>Pedidos por hora<input name="cupo" type="number" min="1" max="500" [(ngModel)]="config.cupo_hora" required></label>
+      <label>Piezas máximas por día<input name="piezas" type="number" min="1" max="100000" [(ngModel)]="config.piezas_dia" required></label>
+    </div>
+    <p class="muted">Con anticipación mayor a cero, los pedidos de primera tanda hechos después del corte requieren un día adicional.</p>
+    <button class="primary en-proceso" [disabled]="busy() || agenda.invalid" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Guardar horario'}} </button>
+  </form>
+}
+<section class="panel form-panel stack">
+  <h2>Fechas cerradas</h2>
+  <form class="stack" #feriado="ngForm" (ngSubmit)="feriado.valid && cerrar()">
+    <div class="form-grid">
+      <label>Fecha<input name="fecha" type="date" [(ngModel)]="fecha" required></label>
+      <label>Motivo<input name="motivo" maxlength="160" [(ngModel)]="motivo" required></label>
+    </div>
+    <button class="secondary" [disabled]="busy() || feriado.invalid">Cerrar fecha</button>
+  </form>
+  @for (dia of cierres(); track dia['fecha']) {
+    <div class="line"><span>{{fechaLocal(dia['fecha'])}} · {{dia['motivo']}}</span><button class="secondary compact" [disabled]="busy()" (click)="reabrir(dia['fecha'])">Reabrir fecha</button></div>
+  }
+</section>

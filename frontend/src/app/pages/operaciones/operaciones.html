@@ -1,0 +1,219 @@
+<section class="page-heading">
+  <div><h1>{{title}}</h1><p>{{purchase ? 'Registra órdenes y recibe materias primas por lote.' : 'Programa tandas y registra las piezas obtenidas y las mermas.'}}</p></div>
+  @if (canEdit) { <button class="primary" (click)="open()"><lucide-icon name="plus" [size]="18" /> {{purchase ? 'Nueva compra' : 'Programar tanda'}}</button> }
+</section>
+@if (error()) { <san-aviso tipo="error" [mensaje]="error()" /> }
+@if (notice()) { <san-aviso tipo="success" [mensaje]="notice()" /> }
+@if (editing()) {
+  <form class="panel form-panel stack" (ngSubmit)="(!purchase || purchaseForm.valid) && save()" #purchaseForm="ngForm">
+    <h2>{{purchase ? 'Orden de compra' : 'Programar producción'}}</h2>
+    @if (purchase) {
+      <label>Proveedor<select name="proveedor" [(ngModel)]="selected" required><option [ngValue]="null" disabled>Selecciona</option>@for (supplier of options(); track supplier['id']) { <option [ngValue]="supplier['id']">{{supplier['nombre']}}</option> }</select></label>
+      @for (item of items; track $index; let index = $index) {
+        <section class="purchase-line" [attr.aria-label]="'Partida ' + (index + 1)">
+          <div class="line">
+            <b>Partida {{index + 1}}</b>
+            @if (items.length > 1) {
+              <button class="secondary compact" type="button" (click)="items.splice(index,1)">Quitar partida</button>
+            }
+          </div>
+          <div class="form-grid purchase-row">
+            <label>Ingrediente<select [name]="'ingrediente'+index" [(ngModel)]="item.ingrediente_id" (ngModelChange)="cambiarPresentacion(item)" required><option [ngValue]="null" disabled>Selecciona</option>@for (ingredient of ingredients(); track ingredient['id']) { <option [ngValue]="ingredient['id']">{{ingredient['nombre']}} ({{ingredient['unidad']}})</option> }</select></label>
+            @let unidad = unidadIngrediente(item);
+            <label>Presentación<select [name]="'presentacion'+index" [(ngModel)]="item.presentacion" (ngModelChange)="cambiarPresentacion(item)"><option value="Unidad">{{unidad ? 'Por ' + unidad : 'Por unidad de inventario'}}</option><option value="Caja">Caja</option></select></label>
+            @let paso = item.presentacion === 'Caja' || unidad === 'pza' ? 1 : .001;
+            <label>{{item.presentacion === 'Caja' ? 'Número de cajas' : 'Cantidad' + (unidad ? ' (' + unidad + ')' : '')}}<input [name]="'cantidad'+index" type="number" [(ngModel)]="item.cantidad" [min]="paso" [step]="paso" required></label>
+            @if (item.presentacion === 'Caja' && unidad) {
+              <label>Contenido por caja
+                <select [name]="'contenido'+index" [(ngModel)]="item.contenido" required>
+                  <option [ngValue]="null" disabled>Selecciona</option>
+                  @for (size of tamanosCaja(unidad); track size) {
+                    <option [ngValue]="size">{{size}} {{unidad}} por caja</option>
+                  }
+                  <option [ngValue]="'otro'">Otro contenido ({{unidad}})</option>
+                </select>
+                @if (item.contenido !== 'otro' && item.contenido !== null) {
+                  <small>Total al recibir: {{(item.cantidad ?? 0) * (contenidoCaja(item) ?? 0) | number:'1.0-3'}} {{unidad}}</small>
+                }
+              </label>
+              @if (item.contenido === 'otro') {
+                @let pasoContenido = unidad === 'pza' ? 1 : .001;
+                <label>Contenido por caja ({{unidad}})
+                  <input [name]="'unidades'+index" type="number" [(ngModel)]="item.unidades_por_caja" [min]="pasoContenido" [step]="pasoContenido" required>
+                  <small>Total al recibir: {{(item.cantidad ?? 0) * (contenidoCaja(item) ?? 0) | number:'1.0-3'}} {{unidad}}</small>
+                </label>
+              }
+            }
+            <label>{{item.presentacion === 'Caja' ? 'Costo por caja' : 'Costo por ' + (unidad ?? 'unidad')}}<input [name]="'costo'+index" type="number" [(ngModel)]="item.costo" min="0" step=".01" required></label>
+            <label>Caducidad del lote<input [name]="'caducidad'+index" type="date" [(ngModel)]="item.caducidad" required><small>Fecha de vencimiento indicada por el proveedor.</small></label>
+          </div>
+        </section>
+      }
+    } @else {
+      <div class="form-grid">
+        <label>Receta<select name="receta" [(ngModel)]="selected" required><option [ngValue]="null" disabled>Selecciona</option>@for (recipe of recipes(); track recipe.id) { <option [ngValue]="recipe.id">{{recipe.nombre}} · {{recipe.rendimiento}} piezas por tanda</option> }</select></label>
+        <label>Número de tandas<input name="cantidad" type="number" [(ngModel)]="count" min="1" max="100" required></label>
+        <label>Fecha programada<input name="programada" type="date" [(ngModel)]="date" required></label>
+      </div>
+    }
+    <div class="actions">
+      @if (purchase) { <button class="secondary" type="button" (click)="addLine()">Agregar partida</button> }
+      <button class="primary en-proceso" [disabled]="busy() || (purchase && purchaseForm.invalid)" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Guardar'}} </button><button class="ghost" type="button" (click)="editing.set(false)">Cancelar</button>
+    </div>
+  </form>
+}
+@if (interrupcion(); as cierre) {
+  <form class="panel form-panel stack" #detener="ngForm" (ngSubmit)="detener.valid && guardarInterrupcion()">
+    <h2>Interrumpir tanda #{{cierre.id}}</h2>
+    <label>Motivo<input name="motivoInterrupcion" maxlength="160" [(ngModel)]="cierre.motivo" required></label>
+    @if (cierre.iniciada) {
+      <p>Indica solo el insumo que ya usaste. El resto quedará disponible para otras tandas.</p>
+      <div class="form-grid">
+        @for (item of cierre.insumos; track item.ingrediente_id) {
+          <label>{{item.nombre}} utilizado ({{item.unidad}})
+            <input type="number" [name]="'consumo'+item.ingrediente_id" min="0" [max]="number(item.previsto)"
+              [step]="item.unidad === 'pza' ? 1 : .001" [(ngModel)]="item.usado" required>
+            <small>Previsto {{item.previsto}} {{item.unidad}}</small>
+          </label>
+        }
+      </div>
+    } @else { <p>La tanda aún no empezó. Se interrumpirá con consumo cero.</p> }
+    <div class="actions"><button class="primary en-proceso" [disabled]="busy() || detener.invalid" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Confirmar interrupción'}} </button>
+      <button class="secondary" type="button" (click)="interrupcion.set(null)">Cancelar</button></div>
+  </form>
+}
+@if (consumoGuardado(); as detalle) {
+  <section class="panel form-panel">
+    <div class="line"><h2>Consumo de la tanda interrumpida</h2><button class="secondary" (click)="consumoGuardado.set(null)">Cerrar detalle</button></div>
+    <p>{{detalle.interrupcion?.motivo}} · {{detalle.interrupcion?.usuario}} · {{fechaLocal(detalle.interrupcion?.creado,true)}}</p>
+    @for (consumo of detalle.consumos; track consumo.ingrediente_id) {
+      @for (item of detalle.insumos; track item.ingrediente_id) {
+        @if (item.ingrediente_id === consumo.ingrediente_id) {
+          <div class="line"><span>{{item.nombre}}</span><b>{{consumo.cantidad}} {{item.unidad}}</b></div>
+        }
+      }
+    }
+  </section>
+}
+@if (completing) {
+  <form class="panel form-panel stack" (ngSubmit)="batchForm.valid && finish()" #batchForm="ngForm">
+    <h2>Completar tanda {{completing['id']}}</h2>
+    <label>Piezas extra<input name="extras" type="number" [(ngModel)]="extra" min="0" max="100000" step="1" required></label>
+    <label>Piezas de merma<input name="merma" type="number" [(ngModel)]="waste" min="0" [max]="number(completing['esperadas']) + extra" required></label>
+    <p>Ingresarán {{number(completing['esperadas']) + extra - waste}} piezas a existencias.</p>
+    <div class="actions"><button class="primary en-proceso" [disabled]="busy() || batchForm.invalid" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Confirmar producción'}} </button><button class="ghost" type="button" (click)="completing=null">Cancelar</button></div>
+  </form>
+}
+@if (recepcion(); as entrega) {
+  <form class="panel form-panel stack" #recepcionForm="ngForm" (ngSubmit)="recepcionForm.valid && guardarRecepcion()">
+    <h2>Registrar recepción de compra #{{entrega.id}}</h2>
+    <p>Captura solo lo que llegó. Deja vacías las partidas que siguen pendientes.</p>
+    @for (item of entrega.partidas; track item.detalle['id']) {
+      <div class="purchase-line stack">
+        <b>{{item.detalle['nombre']}} · Pendiente {{item.maxima}} {{item.detalle['cajas'] ? 'cajas' : item.detalle['unidad']}}</b>
+        <div class="form-grid">
+          @let paso = item.detalle['cajas'] || item.detalle['unidad'] === 'pza' ? 1 : .001;
+          <label>{{item.detalle['cajas'] ? 'Cajas recibidas' : 'Cantidad recibida (' + item.detalle['unidad'] + ')'}}
+            <input [name]="'recibida'+item.detalle['id']" type="number" [min]="paso" [max]="item.maxima" [step]="paso" [(ngModel)]="item.cantidad">
+          </label>
+          <label>Caducidad del lote recibido<input [name]="'caducidad'+item.detalle['id']" type="date" [(ngModel)]="item.caducidad" [required]="!!item.cantidad"></label>
+        </div>
+      </div>
+    }
+    <div class="actions"><button class="primary en-proceso" [disabled]="recepcionForm.invalid || busy()" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Guardar recepción'}} </button>
+      <button class="ghost" type="button" (click)="recepcion.set(null)">Cancelar</button></div>
+  </form>
+}
+@if (purchaseDetail(); as detail) {
+  <section class="panel form-panel stack">
+    <div class="line"><h2>Partidas de la compra #{{detail.id}}</h2><button class="secondary" type="button" [disabled]="busy()" (click)="purchaseDetail.set(null); costEdit=null">Cerrar</button></div>
+    @for (partida of detail.partidas; track partida['id']) {
+      <div class="line">
+        <div><b>{{partida['nombre']}}</b><br>
+          <small>Recibido {{partida['recibida']}} de {{partida['cantidad']}} {{partida['unidad']}}</small>
+          @if (partida['cajas']) { <br><small>{{partida['cajas']}} cajas de {{partida['unidades_por_caja']}} {{partida['unidad']}}</small> }
+        </div>
+        <span>{{formatoMoneda(partida['costo'])}} por {{partida['cajas'] ? 'caja' : partida['unidad']}}
+          @if (partida['cajas']) { <br><small>{{formatoMoneda(partida['costo_unitario'])}} por {{partida['unidad']}}</small> }
+        </span>
+        <button class="secondary compact" type="button" [disabled]="busy()" (click)="costEdit={partida, costo:number(partida['costo']), motivo:''}">Corregir costo</button>
+      </div>
+      @if (costEdit; as edit) {
+        @if (edit.partida['id'] === partida['id']) {
+          <form class="stack" #costForm="ngForm" (ngSubmit)="costForm.valid && saveCost()">
+            <div class="form-grid">
+              <label>Costo corregido por {{partida['cajas'] ? 'caja' : partida['unidad']}}
+                <input name="costoCorregido" type="number" min="0" max="999999" step=".01" [(ngModel)]="edit.costo" required>
+              </label>
+              <label>Motivo de la corrección<input name="motivo" maxlength="160" [(ngModel)]="edit.motivo" required></label>
+            </div>
+            <div class="actions"><button class="primary en-proceso" [disabled]="busy() || costForm.invalid" [attr.aria-busy]="busy()">{{busy() ? 'Procesando…' : 'Guardar corrección'}} </button>
+              <button class="ghost" type="button" [disabled]="busy()" (click)="costEdit=null">Cancelar</button></div>
+          </form>
+        }
+      }
+      @for (lote of detail.entregas; track $index) {
+        @if (lote['detalle_id'] === partida['id']) {
+          <small>{{fechaLocal(lote['creado'], true)}} · {{lote['usuario']}} recibió {{lote['cantidad']}} {{partida['unidad']}} · Caduca {{fechaLocal(lote['caducidad'])}}</small>
+        }
+      }
+      @for (change of detail.historial; track $index) {
+        @if (change['detalle_id'] === partida['id']) {
+          <small>{{fechaLocal(change['creado'], true)}} · {{change['usuario']}} · {{formatoMoneda(change['costo_anterior'])}} → {{formatoMoneda(change['costo_nuevo'])}} · {{change['motivo']}}</small>
+        }
+      }
+    }
+  </section>
+}
+<section class="panel">
+  <div class="toolbar"><b>{{purchase ? 'Órdenes de compra' : 'Tandas registradas'}}</b>
+    <a class="button secondary" [routerLink]="[]" [queryParams]="filter ? {} : {filtro:'pendientes'}">{{filter ? 'Ver todas' : 'Solo pendientes'}}</a>
+  </div>
+  <div class="table-wrap"><table>
+    <thead><tr>@for (column of columns; track column[0]) { <th [class.numero]="columnasNumericas.has(column[0])">{{column[1]}}</th> } @if (canEdit) { <th>Acciones</th> }</tr></thead>
+    <tbody>
+      @for (row of rows().slice(pagOperaciones.inicio(), pagOperaciones.fin()); track row['id']) {
+        <tr>
+          @for (column of columns; track column[0]) {
+            <td [class.numero]="columnasNumericas.has(column[0])">
+              @if (column[0] === 'estado') { <span class="badge" [class.exito]="row['estado'] === 'Completada' || row['estado'] === 'Recibida'" [class.error]="row['estado'] === 'Interrumpida'">{{purchase && row['estado'] === 'Pendiente' && number(row['entregado']) > 0 ? 'Recepción parcial' : row['estado']}}</span> }
+              @else if (column[0] === 'importe') { {{formatoMoneda(row['importe'])}} }
+              @else { {{column[0] === 'programada' ? fechaLocal(row[column[0]]) : row[column[0]]}} }
+            </td>
+          }
+          @if (canEdit) {
+            <td>
+              @if (purchase) { <button class="secondary compact" [disabled]="busy()" (click)="openPurchase(number(row['id']))">Ver partidas</button> }
+              @if (row['estado'] === 'Pendiente') { <button class="secondary compact" [disabled]="busy()" (click)="abrirRecepcion(number(row['id']))">Registrar recepción</button> }
+              @if (row['estado'] === 'Programada') { <button class="secondary compact" [disabled]="busy()" (click)="action(row,'iniciar','Tanda iniciada.')">Iniciar</button> }
+              @if (row['estado'] === 'En proceso') { <button class="secondary compact" (click)="interrupcion.set(null); completing=row; waste=0; extra=0">Completar</button> }
+              @if (!purchase && (row['estado'] === 'Programada' || row['estado'] === 'En proceso')) {
+                <button class="secondary compact" [disabled]="busy()" (click)="abrirInterrupcion(row)">Interrumpir</button>
+              }
+              @if (row['estado'] === 'Interrumpida') {
+                <button class="secondary compact" (click)="abrirInterrupcion(row)">Ver consumo</button>
+              }
+            </td>
+          }
+        </tr>
+      } @empty { <tr><td class="empty" [attr.colspan]="columns.length + (canEdit ? 1 : 0)">No hay registros para este filtro.</td></tr> }
+    </tbody>
+  </table></div>
+    <san-paginador #pagOperaciones [total]="rows().length" />
+</section>
+
+@if (!purchase && canEdit) {
+  <section class="panel">
+    <div class="toolbar"><h2>Cola por hora de recolección</h2><button class="secondary" type="button" (click)="load()">Actualizar cola</button></div>
+    <div class="table-wrap"><table>
+      <thead><tr><th>Recolección</th><th>Folio</th><th>Producto</th><th class="numero">Piezas</th><th class="numero">Reservadas físicamente</th><th class="numero">Compromiso futuro</th><th class="numero">Cubiertas por tandas previstas</th><th class="numero">Faltan por cubrir</th></tr></thead>
+      <tbody>
+        @for (item of cola().slice(pagCola.inicio(), pagCola.fin()); track item['folio'] + '|' + item['producto']) {
+          <tr><td>{{fechaLocal(item['retiro'], true)}}</td><td>{{item['folio']}}</td><td>{{item['producto']}}</td><td class="numero">{{item['piezas']}}</td>
+            <td class="numero">{{item['reservadas']}}</td><td class="numero">{{item['compromiso']}}</td><td class="numero">{{item['en_plan']}}</td><td class="numero" [class.alert-text]="number(item['faltantes'])>0">{{item['faltantes']}}</td></tr>
+        } @empty { <tr><td colspan="8" class="empty">No hay pedidos abiertos con recolección.</td></tr> }
+      </tbody>
+    </table></div>
+    <san-paginador #pagCola [total]="cola().length" />
+  </section>
+}
