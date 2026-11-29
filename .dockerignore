@@ -1,0 +1,9 @@
+.git
+.local
+**/.venv
+**/node_modules
+**/.angular
+**/dist
+**/__pycache__
+**/.env*
+**/.DS_Store
